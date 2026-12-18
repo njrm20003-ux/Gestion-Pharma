@@ -1,0 +1,997 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestion de Pharmacie</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6f9;
+    margin: 15px;
+    color: #333;
+}
+
+h1 {
+    text-align: center;
+    color: #2c3e50;
+}
+
+h3 {
+    color: #2c3e50;
+}
+
+.menu-btn {
+    background: #2c3e50;
+    color: white;
+    padding: 15px;
+    border: none;
+    width: 100%;
+    margin-top: 10px;
+    cursor: pointer;
+    font-size: 16px;
+    border-radius: 8px;
+}
+
+.menu-btn:hover {
+    background: #1a252f;
+}
+
+.section {
+    display: none;
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 15px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+button.action {
+    background: #27ae60;
+    color: white;
+    padding: 10px;
+    border: none;
+    width: 100%;
+    margin-top: 10px;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+button.retour {
+    background: #e74c3c;
+    color: white;
+    padding: 10px;
+    border: none;
+    width: 100%;
+    margin-top: 10px;
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+button.small {
+    padding: 7px;
+    margin: 3px;
+    border: none;
+    border-radius: 4px;
+    color: white;
+    cursor: pointer;
+}
+
+.edit { background: #2980b9; }
+.delete { background: #e74c3c; }
+.pay { background: #27ae60; }
+
+table {
+    width: 100%;
+    margin-top: 15px;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+.table-container {
+    overflow-x: auto;
+}
+
+th, td {
+    border: 1px solid #ccc;
+    padding: 8px;
+    text-align: center;
+    font-size: 13px;
+}
+
+th {
+    background: #2c3e50;
+    color: white;
+}
+
+#facture, #dettes {
+    background: #f0f0f0;
+    padding: 12px;
+    margin-top: 15px;
+    border-radius: 5px;
+}
+
+.alert-stock {
+    background: #e74c3c;
+    color: white;
+    padding: 10px;
+    text-align: center;
+    border-radius: 8px;
+    margin-bottom: 15px;
+    display: none;
+    font-weight: bold;
+}
+
+.alert-expiration {
+    background: #f39c12;
+    color: white;
+    padding: 10px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+    display: none;
+}
+
+.badge {
+    background: yellow;
+    color: red;
+    padding: 3px 8px;
+    border-radius: 50px;
+    font-size: 12px;
+    margin-left: 5px;
+    font-weight: bold;
+}
+
+.stats {
+    background: white;
+    padding: 12px;
+    margin-top: 10px;
+    border-radius: 8px;
+    box-shadow: 0 0 5px #ddd;
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    #facture, #facture * {
+        visibility: visible;
+    }
+
+    #facture {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white;
+        color: black;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<h1>💊 Gestion Pharmacie</h1>
+
+<div id="alerteStock" class="alert-stock"></div>
+<div id="alerteExpiration" class="alert-expiration"></div>
+
+<div class="stats">
+    <strong>Nombre de médicaments :</strong>
+    <span id="totalMedicaments">0</span><br>
+
+    <strong>Valeur du stock :</strong>
+    <span id="valeurStock">0</span> FC<br>
+
+    <strong>Total des dettes :</strong>
+    <span id="totalDettes">0</span> FC<br>
+
+    <strong>Total des ventes :</strong>
+    <span id="totalVentes">0</span> FC
+</div>
+
+<!-- MENU PRINCIPAL -->
+
+<button id="btnAjout" class="menu-btn"
+onclick="showSection('ajout')">
+1️⃣ Ajouter Médicament
+<span id="stockBadge"></span>
+</button>
+
+<button class="menu-btn"
+onclick="showSection('vente')">
+2️⃣ Vendre Médicament
+</button>
+
+<button id="btnDette" class="menu-btn"
+onclick="showSection('dette')">
+3️⃣ Consulter les Dettes
+<span id="detteBadge"></span>
+</button>
+
+<button class="menu-btn"
+onclick="showSection('historique')">
+4️⃣ Historique des ventes
+</button>
+
+<!-- AJOUT MEDICAMENT -->
+
+<div id="ajout" class="section">
+
+<h3>Ajouter / Modifier Médicament</h3>
+
+<input type="text" id="nom"
+placeholder="Nom du médicament">
+
+<input type="number" id="prix"
+placeholder="Prix de vente en FC" min="0.01" step="0.01">
+
+<input type="number" id="quantite"
+placeholder="Quantité" min="1" step="1">
+
+<label>Date d'entrée :</label>
+<input type="date" id="dateEntree">
+
+<label>Date d'expiration :</label>
+<input type="date" id="expiration">
+
+<button class="action" id="btnEnregistrer"
+onclick="ajouterMedicament()">
+Ajouter / Augmenter
+</button>
+
+<button class="retour"
+onclick="annulerModification()">
+Annuler modification
+</button>
+
+<div class="table-container">
+<table id="table">
+<thead>
+<tr>
+<th>Nom</th>
+<th>Prix</th>
+<th>Quantité</th>
+<th>Date entrée</th>
+<th>Date expiration</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody></tbody>
+</table>
+</div>
+
+<button class="retour" onclick="retourAccueil()">
+⬅ Retour à l'accueil
+</button>
+
+</div>
+
+<!-- VENTE -->
+
+<div id="vente" class="section">
+
+<h3>Vendre Médicament</h3>
+
+<select id="selectMedicament">
+<option value="">-- Sélectionner médicament --</option>
+</select>
+
+<input type="text" id="clientId"
+placeholder="ID Client">
+
+<input type="text" id="clientNom"
+placeholder="Nom du client">
+
+<input type="number" id="quantiteVente"
+placeholder="Quantité à vendre" min="1" step="1">
+
+<input type="number" id="montantPaye"
+placeholder="Montant payé en FC" min="0" step="0.01">
+
+<button class="action" onclick="vendreMedicament()">
+Enregistrer la vente
+</button>
+
+<div id="facture"></div>
+
+<button class="retour" onclick="retourAccueil()">
+⬅ Retour à l'accueil
+</button>
+
+</div>
+
+<!-- DETTES -->
+
+<div id="dette" class="section">
+
+<h3>Liste des Dettes</h3>
+
+<div id="dettes"></div>
+
+<button class="retour" onclick="retourAccueil()">
+⬅ Retour à l'accueil
+</button>
+
+</div>
+
+<!-- HISTORIQUE -->
+
+<div id="historique" class="section">
+
+<h3>Historique des ventes</h3>
+
+<div class="table-container">
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Client</th>
+<th>Médicament</th>
+<th>Quantité</th>
+<th>Total</th>
+<th>Payé</th>
+<th>Dette créée</th>
+</tr>
+</thead>
+<tbody id="historiqueVentes"></tbody>
+</table>
+</div>
+
+<button class="retour" onclick="retourAccueil()">
+⬅ Retour à l'accueil
+</button>
+
+</div>
+
+<script>
+
+/* ==================================
+   1. DONNEES ET SAUVEGARDE
+================================== */
+
+function chargerDonnees(cle) {
+    try {
+        const valeur = localStorage.getItem(cle);
+        return valeur ? JSON.parse(valeur) : [];
+    } catch (e) {
+        alert("Erreur de lecture des données sauvegardées.");
+        return [];
+    }
+}
+
+let stock = chargerDonnees("pharmacie_stock");
+let dettes = chargerDonnees("pharmacie_dettes");
+let ventes = chargerDonnees("pharmacie_ventes");
+
+let indexModification = -1;
+
+function sauvegarder() {
+    try {
+        localStorage.setItem("pharmacie_stock", JSON.stringify(stock));
+        localStorage.setItem("pharmacie_dettes", JSON.stringify(dettes));
+        localStorage.setItem("pharmacie_ventes", JSON.stringify(ventes));
+    } catch (e) {
+        alert("Impossible de sauvegarder les données. Vérifiez l'espace disponible.");
+    }
+}
+
+/* ==================================
+   2. SECURITE AFFICHAGE
+================================== */
+
+function echapper(texte) {
+    return String(texte).replace(/[&<>"']/g, function(c) {
+        return {
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[c];
+    });
+}
+
+function formatNombre(nombre) {
+    return Number(nombre || 0).toLocaleString("fr-FR");
+}
+
+/* ==================================
+   3. NAVIGATION
+================================== */
+
+function showSection(id) {
+    document.querySelectorAll(".section").forEach(sec => {
+        sec.style.display = "none";
+    });
+
+    document.getElementById(id).style.display = "block";
+
+    if (id === "ajout") updateTable();
+    if (id === "vente") updateSelect();
+    if (id === "dette") updateDettes();
+    if (id === "historique") updateHistorique();
+}
+
+function retourAccueil() {
+    document.querySelectorAll(".section").forEach(sec => {
+        sec.style.display = "none";
+    });
+}
+
+/* ==================================
+   4. ALERTES STOCK ET EXPIRATION
+================================== */
+
+function verifierStockFaible() {
+    let faibles = stock.filter(m => m.quantite < 10);
+
+    let alerte = document.getElementById("alerteStock");
+    let badge = document.getElementById("stockBadge");
+
+    if (faibles.length > 0) {
+        alerte.style.display = "block";
+        alerte.textContent = "⚠ Stock faible : " +
+            faibles.map(m => m.nom).join(", ");
+
+        badge.textContent = "⚠ " + faibles.length;
+        badge.className = "badge";
+    } else {
+        alerte.style.display = "none";
+        badge.textContent = "";
+    }
+}
+
+function verifierExpiration() {
+    let aujourd = new Date();
+    aujourd.setHours(0,0,0,0);
+
+    let proches = stock.filter(m => {
+        if (!m.expiration) return false;
+
+        let date = new Date(m.expiration + "T00:00:00");
+        let jours = (date - aujourd) / 86400000;
+
+        return jours <= 30;
+    });
+
+    let div = document.getElementById("alerteExpiration");
+
+    if (proches.length > 0) {
+        div.style.display = "block";
+        div.textContent = "⚠ Médicaments expirés ou proches de l'expiration : " +
+            proches.map(m => m.nom).join(", ");
+    } else {
+        div.style.display = "none";
+    }
+}
+
+/* ==================================
+   5. AJOUT MEDICAMENT
+================================== */
+
+function ajouterMedicament() {
+
+    let nom = document.getElementById("nom").value.trim();
+    let prix = Number(document.getElementById("prix").value);
+    let quantite = Number(document.getElementById("quantite").value);
+    let dateEntree = document.getElementById("dateEntree").value;
+    let expiration = document.getElementById("expiration").value;
+
+    if (
+        !nom ||
+        !Number.isFinite(prix) || prix <= 0 ||
+        !Number.isInteger(quantite) || quantite <= 0 ||
+        !dateEntree || !expiration
+    ) {
+        alert("Vérifiez tous les champs !");
+        return;
+    }
+
+    if (expiration < dateEntree) {
+        alert("La date d'expiration ne peut pas précéder la date d'entrée !");
+        return;
+    }
+
+    if (indexModification >= 0) {
+
+        let med = stock[indexModification];
+
+        let nomExiste = stock.some((m,i) =>
+            i !== indexModification &&
+            m.nom.toLowerCase() === nom.toLowerCase()
+        );
+
+        if (nomExiste) {
+            alert("Un médicament avec ce nom existe déjà !");
+            return;
+        }
+
+        med.nom = nom;
+        med.prix = prix;
+        med.quantite = quantite;
+        med.dateEntree = dateEntree;
+        med.expiration = expiration;
+
+        alert("Médicament modifié avec succès !");
+        indexModification = -1;
+
+    } else {
+
+        let medExist = stock.find(m =>
+            m.nom.toLowerCase() === nom.toLowerCase()
+        );
+
+        if (medExist) {
+            medExist.quantite += quantite;
+            medExist.prix = prix;
+            medExist.dateEntree = dateEntree;
+            medExist.expiration = expiration;
+            alert("Stock augmenté avec succès !");
+        } else {
+            stock.push({
+                nom,
+                prix,
+                quantite,
+                dateEntree,
+                expiration
+            });
+
+            alert("Médicament ajouté avec succès !");
+        }
+    }
+
+    sauvegarder();
+    viderFormulaire();
+    actualiserTout();
+}
+
+function viderFormulaire() {
+    document.querySelectorAll("#ajout input").forEach(i => {
+        i.value = "";
+    });
+
+    document.getElementById("btnEnregistrer").textContent =
+        "Ajouter / Augmenter";
+}
+
+function annulerModification() {
+    indexModification = -1;
+    viderFormulaire();
+}
+
+/* ==================================
+   6. AFFICHER LE STOCK
+================================== */
+
+function updateTable() {
+
+    let tbody = document.querySelector("#table tbody");
+    tbody.innerHTML = "";
+
+    stock.forEach((m,i) => {
+
+        let row = document.createElement("tr");
+
+        row.innerHTML = `
+            <td>${echapper(m.nom)}</td>
+            <td>${formatNombre(m.prix)} FC</td>
+            <td>${m.quantite}</td>
+            <td>${echapper(m.dateEntree)}</td>
+            <td>${echapper(m.expiration)}</td>
+            <td>
+                <button class="small edit"
+                onclick="modifierMedicament(${i})">Modifier</button>
+
+                <button class="small delete"
+                onclick="supprimerMedicament(${i})">Supprimer</button>
+            </td>
+        `;
+
+        tbody.appendChild(row);
+    });
+}
+
+/* ==================================
+   7. MODIFIER MEDICAMENT
+================================== */
+
+function modifierMedicament(i) {
+
+    let m = stock[i];
+
+    document.getElementById("nom").value = m.nom;
+    document.getElementById("prix").value = m.prix;
+    document.getElementById("quantite").value = m.quantite;
+    document.getElementById("dateEntree").value = m.dateEntree;
+    document.getElementById("expiration").value = m.expiration;
+
+    indexModification = i;
+
+    document.getElementById("btnEnregistrer").textContent =
+        "Enregistrer les modifications";
+
+    document.getElementById("nom").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+/* ==================================
+   8. SUPPRIMER MEDICAMENT
+================================== */
+
+function supprimerMedicament(i) {
+
+    if (!confirm("Voulez-vous supprimer ce médicament ?")) return;
+
+    stock.splice(i,1);
+
+    indexModification = -1;
+
+    sauvegarder();
+    actualiserTout();
+
+    alert("Médicament supprimé !");
+}
+
+/* ==================================
+   9. SELECTION MEDICAMENT
+================================== */
+
+function updateSelect() {
+
+    let select = document.getElementById("selectMedicament");
+
+    let ancienIndex = select.value;
+
+    select.innerHTML =
+        '<option value="">-- Sélectionner médicament --</option>';
+
+    stock.forEach((m,i) => {
+
+        if (m.quantite > 0) {
+            let option = document.createElement("option");
+            option.value = i;
+            option.textContent =
+                m.nom + " (Stock : " + m.quantite + ")";
+
+            select.appendChild(option);
+        }
+    });
+
+    if (ancienIndex !== "" && stock[ancienIndex] &&
+        stock[ancienIndex].quantite > 0) {
+        select.value = ancienIndex;
+    }
+}
+
+/* ==================================
+   10. GESTION DES DETTES
+================================== */
+
+function verifierSommeDettes() {
+
+    let total = dettes.reduce((acc,d) =>
+        acc + Math.max(0, Number(d.solde)), 0
+    );
+
+    document.getElementById("detteBadge").textContent =
+        total > 0 ? "Total : " + formatNombre(total) + " FC" : "";
+
+    return total;
+}
+
+function updateDettes() {
+
+    let div = document.getElementById("dettes");
+
+    div.innerHTML = "";
+
+    let actives = dettes.filter(d => d.solde > 0);
+
+    if (actives.length === 0) {
+        div.textContent = "Aucune dette enregistrée.";
+        verifierSommeDettes();
+        return;
+    }
+
+    actives.forEach(d => {
+
+        let ligne = document.createElement("div");
+
+        ligne.style.padding = "10px";
+        ligne.style.borderBottom = "1px solid #ccc";
+
+        ligne.innerHTML = `
+            <strong>${echapper(d.clientNom)}</strong>
+            (${echapper(d.clientId)}) :
+            ${formatNombre(d.solde)} FC
+
+            <br>
+
+            <button class="small pay"
+            onclick="rembourserDette('${encodeURIComponent(d.clientId)}')">
+                Rembourser
+            </button>
+        `;
+
+        div.appendChild(ligne);
+    });
+
+    div.innerHTML += `
+        <hr>
+        <strong>Total des dettes :
+        ${formatNombre(verifierSommeDettes())} FC</strong>
+    `;
+}
+
+/* ==================================
+   11. REMBOURSEMENT
+================================== */
+
+function rembourserDette(idEncode) {
+
+    let id = decodeURIComponent(idEncode);
+
+    let dette = dettes.find(d => d.clientId === id);
+
+    if (!dette) return;
+
+    let montant = Number(prompt(
+        "Dette actuelle : " + dette.solde +
+        " FC\nMontant du remboursement :"
+    ));
+
+    if (!Number.isFinite(montant) || montant <= 0) {
+        alert("Montant incorrect !");
+        return;
+    }
+
+    if (montant > dette.solde) {
+        alert("Le remboursement dépasse la dette !");
+        return;
+    }
+
+    dette.solde -= montant;
+
+    sauvegarder();
+    actualiserTout();
+
+    alert("Remboursement enregistré !");
+}
+
+/* ==================================
+   12. VENDRE MEDICAMENT
+================================== */
+
+function vendreMedicament() {
+
+    let index = document.getElementById("selectMedicament").value;
+
+    let qte = Number(
+        document.getElementById("quantiteVente").value
+    );
+
+    let clientNom = document.getElementById("clientNom").value.trim();
+    let clientId = document.getElementById("clientId").value.trim();
+
+    let paye = Number(
+        document.getElementById("montantPaye").value
+    );
+
+    if (
+        index === "" ||
+        !Number.isInteger(qte) || qte <= 0 ||
+        !clientNom || !clientId ||
+        !Number.isFinite(paye) || paye < 0
+    ) {
+        alert("Vérifiez tous les champs de la vente !");
+        return;
+    }
+
+    let med = stock[Number(index)];
+
+    if (!med || qte > med.quantite) {
+        alert("Stock insuffisant !");
+        return;
+    }
+
+    let totalVente = med.prix * qte;
+
+    let detteClient = dettes.find(d =>
+        d.clientId === clientId
+    );
+
+    let ancienneDette = detteClient ? detteClient.solde : 0;
+
+    let totalAPayer = ancienneDette + totalVente;
+
+    if (paye > totalAPayer) {
+        alert("Le montant payé dépasse le total dû !");
+        return;
+    }
+
+    let nouveauSolde = totalAPayer - paye;
+
+    let clientsAvecDette = dettes.filter(d => d.solde > 0);
+    let totalDettes = verifierSommeDettes();
+
+    // Limite : 3 clients endettés et 50 000 FC de dettes.
+
+    if (nouveauSolde > 0) {
+
+        if (!detteClient && clientsAvecDette.length >= 3) {
+            alert("Limite atteinte : 3 clients ont déjà des dettes !");
+            return;
+        }
+
+        if (nouveauSolde + totalDettes - ancienneDette > 50000) {
+            alert("La limite totale de 50 000 FC de dettes est dépassée !");
+            return;
+        }
+    }
+
+    // Mise à jour du stock.
+
+    med.quantite -= qte;
+
+    // Mise à jour de la dette.
+
+    if (detteClient) {
+        detteClient.solde = nouveauSolde;
+    } else if (nouveauSolde > 0) {
+        dettes.push({
+            clientNom,
+            clientId,
+            solde: nouveauSolde
+        });
+    }
+
+    // Historique de la vente.
+
+    let vente = {
+        date: new Date().toLocaleString("fr-FR"),
+        clientNom,
+        clientId,
+        medicament: med.nom,
+        quantite: qte,
+        prix: med.prix,
+        total: totalVente,
+        paye,
+        ancienneDette,
+        nouvelleDette: nouveauSolde
+    };
+
+    ventes.push(vente);
+
+    sauvegarder();
+
+    // Facture.
+
+    document.getElementById("facture").innerHTML = `
+        <h3>💊 FACTURE DE PHARMACIE</h3>
+
+        <p><strong>Date :</strong> ${echapper(vente.date)}</p>
+        <p><strong>Client :</strong> ${echapper(clientNom)}</p>
+        <p><strong>ID Client :</strong> ${echapper(clientId)}</p>
+
+        <hr>
+
+        <p><strong>Médicament :</strong> ${echapper(med.nom)}</p>
+        <p><strong>Prix unitaire :</strong> ${formatNombre(med.prix)} FC</p>
+        <p><strong>Quantité :</strong> ${qte}</p>
+        <p><strong>Total vente :</strong> ${formatNombre(totalVente)} FC</p>
+        <p><strong>Ancienne dette :</strong> ${formatNombre(ancienneDette)} FC</p>
+        <p><strong>Total à payer :</strong> ${formatNombre(totalAPayer)} FC</p>
+        <p><strong>Montant payé :</strong> ${formatNombre(paye)} FC</p>
+        <h3>Nouvelle dette : ${formatNombre(nouveauSolde)} FC</h3>
+
+        <p>Merci pour votre confiance !</p>
+
+        <button class="action no-print"
+        onclick="window.print()">Imprimer la facture</button>
+    `;
+
+    document.querySelectorAll("#vente input").forEach(i => {
+        i.value = "";
+    });
+
+    document.getElementById("selectMedicament").value = "";
+
+    actualiserTout();
+
+    alert("Vente enregistrée avec succès !");
+}
+
+/* ==================================
+   13. HISTORIQUE DES VENTES
+================================== */
+
+function updateHistorique() {
+
+    let tbody = document.getElementById("historiqueVentes");
+
+    tbody.innerHTML = "";
+
+    ventes.slice().reverse().forEach(v => {
+
+        let row = document.createElement("tr");
+
+        row.innerHTML = `
+            <td>${echapper(v.date)}</td>
+            <td>${echapper(v.clientNom)}</td>
+            <td>${echapper(v.medicament)}</td>
+            <td>${v.quantite}</td>
+            <td>${formatNombre(v.total)} FC</td>
+            <td>${formatNombre(v.paye)} FC</td>
+            <td>${formatNombre(v.nouvelleDette)} FC</td>
+        `;
+
+        tbody.appendChild(row);
+    });
+}
+
+/* ==================================
+   14. TABLEAU DE BORD
+================================== */
+
+function actualiserTout() {
+
+    updateTable();
+    updateSelect();
+    updateDettes();
+    updateHistorique();
+
+    verifierStockFaible();
+    verifierExpiration();
+
+    document.getElementById("totalMedicaments").textContent =
+        stock.length;
+
+    let valeur = stock.reduce((total,m) =>
+        total + m.prix * m.quantite, 0
+    );
+
+    document.getElementById("valeurStock").textContent =
+        formatNombre(valeur);
+
+    document.getElementById("totalDettes").textContent =
+        formatNombre(verifierSommeDettes());
+
+    let recettes = ventes.reduce((total,v) =>
+        total + v.total, 0
+    );
+
+    document.getElementById("totalVentes").textContent =
+        formatNombre(recettes);
+}
+
+/* ==================================
+   15. INITIALISATION
+================================== */
+
+actualiserTout();
+
+</script>
+
+</body>
+</html>
